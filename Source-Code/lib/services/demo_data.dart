@@ -3,7 +3,7 @@ import '../models/salary_models.dart';
 /// Offline synthetic fallback used only when the backend cannot be reached
 /// and the user opts into "View offline demo data". Never represents real pay.
 abstract final class DemoData {
-  static DashboardData dashboard(SalaryFilters filters) {
+  static DashboardData dashboard(SalaryFilters filters, {double? salary}) {
     final roleFactor = _roleFactor(filters.role);
     final cityFactor = _cityFactor(filters.city);
     final expFactor = _experienceFactor(filters.experienceLevel);
@@ -18,6 +18,9 @@ abstract final class DemoData {
       max: base * 1.55,
       count: 128,
       syntheticCount: 128,
+      percentile: salary == null || salary <= 0
+          ? null
+          : (salary / base * 50).clamp(1.0, 99.0).roundToDouble(),
     );
     return DashboardData(
       stats: stats,
@@ -29,7 +32,7 @@ abstract final class DemoData {
     );
   }
 
-  static CompensationStats benchmarks(SalaryFilters filters) {
+  static CompensationStats benchmarks(SalaryFilters filters, {double? salary}) {
     final base = 950000.0 *
         _roleFactor(filters.role) *
         _cityFactor(filters.city) *
@@ -44,6 +47,9 @@ abstract final class DemoData {
       max: base * 1.55,
       count: 84,
       syntheticCount: 84,
+      percentile: salary == null || salary <= 0
+          ? null
+          : (salary / base * 50).clamp(1.0, 99.0).roundToDouble(),
     );
   }
 

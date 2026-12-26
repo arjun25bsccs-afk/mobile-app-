@@ -35,7 +35,7 @@ class PrimaryButton extends StatelessWidget {
                 Icon(icon, size: 18),
                 const SizedBox(width: 8),
               ],
-              Text(label),
+              Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
             ],
           );
 
@@ -73,7 +73,7 @@ class SecondaryButton extends StatelessWidget {
             Icon(icon, size: 18),
             const SizedBox(width: 8),
           ],
-          Text(label),
+          Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
         ],
       ),
     );
@@ -151,7 +151,7 @@ class SectionHeading extends StatelessWidget {
         ),
         if (trailing != null) ...[
           const SizedBox(width: 12),
-          trailing!,
+          Flexible(child: trailing!),
         ],
       ],
     );
@@ -189,8 +189,11 @@ class PillBadge extends StatelessWidget {
             Icon(icon, size: 13, color: fg),
             const SizedBox(width: 5),
           ],
-          Text(label,
-              style: TextStyle(color: fg, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          Flexible(
+            child: Text(label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: fg, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          ),
         ],
       ),
     );

@@ -63,6 +63,6 @@ assets/screenshots/  NN-short-name.png
 | M6 | Negotiation tips + planner + responsive/a11y polish, docs | `05-negotiation.png`, `06-dashboard.png` | analyze, test, backend tests, Chrome |
 
 ## Risks / open questions
-- JDK is absent in this environment, so `flutter build apk`/`appbundle` cannot run until a JDK is installed.
+- `JAVA_HOME` is not set globally; a JDK 17 exists at `C:\android-toolchain\jdk\jdk-17.0.21.1+2`. Set `JAVA_HOME` and prepend its `bin` to `PATH` before `flutter build apk --release`.
 - `python` is not on PATH (Store alias); use `C:\Users\arjun\AppData\Local\Python\bin\python.exe` or add to PATH locally.
 - Individual salary records are never returned by aggregation endpoints; minimum sample size is 5.

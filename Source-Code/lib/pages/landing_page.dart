@@ -400,9 +400,12 @@ class _HeroVisual extends StatelessWidget {
             children: [
               Icon(Icons.insights, color: Color(0xFF65E0CE), size: 18),
               SizedBox(width: 8),
-              Text('Median total compensation',
-                  style: TextStyle(color: Colors.white, fontSize: 13.5,
-                      fontWeight: FontWeight.w700)),
+              Expanded(
+                child: Text('Median total compensation',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.white, fontSize: 13.5,
+                        fontWeight: FontWeight.w700)),
+              ),
             ],
           ),
           const SizedBox(height: 4),

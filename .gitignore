@@ -1,4 +1,6 @@
 # Build output
+apk/*.apk
+apk/*.aab
 **/.dart_tool/
 **/build/
 **/.idea/

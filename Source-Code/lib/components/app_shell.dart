@@ -333,7 +333,10 @@ class _MobileAppBar extends StatelessWidget implements PreferredSizeWidget {
             child: const Icon(Icons.bar_chart_rounded, color: Colors.white, size: 17),
           ),
           const SizedBox(width: 10),
-          Text(current.route == AppRoutes.home ? 'PayLens' : current.label),
+          Flexible(
+            child: Text(current.route == AppRoutes.home ? 'PayLens' : current.label,
+                overflow: TextOverflow.ellipsis),
+          ),
         ],
       ),
       actions: [

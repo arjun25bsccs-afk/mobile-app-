@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required so release builds can reach the salary backend over HTTP. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="career_specific_applications"
+        android:label="PayLens"
+        android:usesCleartextTraffic="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

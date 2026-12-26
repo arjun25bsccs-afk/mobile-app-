@@ -61,8 +61,9 @@ class ApiService {
 
   Future<Map<String, dynamic>> health() => _get('/api/health');
 
-  Future<DashboardData> dashboard(SalaryFilters filters) async {
-    final body = await _get('/api/dashboard', filters.toQuery());
+  Future<DashboardData> dashboard(SalaryFilters filters, {double? salary}) async {
+    final query = {...filters.toQuery(), if (salary != null && salary > 0) 'salary': salary.toString()};
+    final body = await _get('/api/dashboard', query);
     final data = body['data'] as Map<String, dynamic>;
     return DashboardData(
       stats: CompensationStats.fromJson(data['stats'] as Map<String, dynamic>),
@@ -78,8 +79,9 @@ class ApiService {
     );
   }
 
-  Future<CompensationStats> benchmarks(SalaryFilters filters) async {
-    final body = await _get('/api/benchmarks', filters.toQuery());
+  Future<CompensationStats> benchmarks(SalaryFilters filters, {double? salary}) async {
+    final query = {...filters.toQuery(), if (salary != null && salary > 0) 'salary': salary.toString()};
+    final body = await _get('/api/benchmarks', query);
     final data = body['data'] as Map<String, dynamic>;
     return CompensationStats.fromJson(data['stats'] as Map<String, dynamic>);
   }
