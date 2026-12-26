@@ -4,6 +4,26 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [658d550] - 2026-12-26 13:04:58 IST
+
+- **Progression**: `e441bf0` --> `21da368` --> `658d550`
+- **Old Commit Hash**: `e441bf0` (changelog commit: `21da368`)
+- **New Commit Hash**: `658d550`
+- **Timestamp (IST)**: `2026-12-26 13:04:58 IST`
+- **Commit Message**: `Update Salary Scope application and backend`
+
+### Progression Summary
+Implemented the Python standard-library aggregate salary API with SQLite schema, deterministic synthetic seeding, privacy validation, percentile lookup and 13 passing backend tests.
+Completed all PayLens screens (Dashboard, Benchmark, Share Salary, Trends, Comparison, Negotiation) with responsive layouts, interactive charts, filters, and clearly labelled opt-in offline demo.
+Captured development screenshots 02-api-dashboard.png through 06-dashboard.png, documented setup in PROJECT_README.md, and built release APK/AAB 1.0.0; flutter analyze is clean and all 15 Flutter tests pass.
+
+### Keylogger Report
+setup/keylogger/Windows/check.ps1 reports NOT BUILT / NOT RUNNING (klog.exe is missing); the newest real log is setup/keylogger/Windows/logs/2026-12-26__12-00-00.log (1569 bytes, last activity ~12:02 IST), recording VS Code and WhatsApp copy-paste.
+No newer keystroke lines were logged during commit 658d550, so there is no direct keystroke correlation, though the log reflects the same OpenCode/VS Code session.
+No secrets or android/local.properties were committed; generated .apk/.aab artifacts are gitignored.
+
+---
+
 ## [e441bf0] - 2026-12-26 12:20:59 IST
 
 - **Progression**: `8987d3c` --> `8d3151d` --> `e441bf0`
