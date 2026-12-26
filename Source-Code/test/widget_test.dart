@@ -1,30 +1,63 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
 import 'package:career_specific_applications/main.dart';
+import 'package:career_specific_applications/pages/not_found_page.dart';
+import 'package:career_specific_applications/styles/routes.dart';
+import 'package:career_specific_applications/utils/formatters.dart';
+import 'package:career_specific_applications/utils/validators.dart';
+import 'package:career_specific_applications/models/salary_models.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('INR currency uses Indian digit grouping', () {
+    expect(Formatters.currency(1850000), '₹18,50,000');
+    expect(Formatters.currency(950000, compact: true), '₹9.5L');
+    expect(Formatters.currency(12500000, compact: true), '₹1.25Cr');
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  test('validators reject invalid compensation and experience', () {
+    expect(Validators.required('', 'Role'), 'Role is required');
+    expect(Validators.positiveNumber('-1', 'Base'), contains('greater than zero'));
+    expect(Validators.experience('60'), contains('between 0 and 50'));
+    expect(Validators.experience('7'), isNull);
+    expect(Validators.selected<String>(null, 'city'), 'Select a city');
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  test('experience level and total compensation are derived consistently', () {
+    final submission = SalarySubmission(
+      role: 'Software Engineer',
+      city: 'Bengaluru',
+      experienceYears: 6,
+      companySize: 'Mid-size (201-1000)',
+      annualBase: 1800000,
+      bonus: 200000,
+      equity: 300000,
+      currency: 'INR',
+      employmentType: 'Full-time',
+    );
+    expect(submission.totalCompensation, 2300000);
+    expect(submission.experienceLevel, '6-9 years');
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('landing page renders hero and navigation landmarks', (tester) async {
+    await tester.pumpWidget(CareerSpecificApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Know what you should earn.'), findsOneWidget);
+    expect(find.text('Explore benchmark'), findsOneWidget);
+    expect(find.text('Anonymous by design'), findsOneWidget);
+    expect(find.text('PayLens'), findsWidgets);
+    expect(AppRoutes.all, contains(AppRoutes.negotiation));
+  });
+
+  testWidgets('not-found page explains the missing route', (tester) async {
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: TextDirection.ltr,
+        child: NotFoundPage(routeName: '/does-not-exist'),
+      ),
+    );
+    expect(find.text('Page not found'), findsOneWidget);
+    expect(find.textContaining('/does-not-exist'), findsOneWidget);
+    expect(find.text('Go home'), findsOneWidget);
   });
 }

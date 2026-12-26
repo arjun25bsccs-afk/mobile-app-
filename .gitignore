@@ -18,6 +18,20 @@
 **/keylogger/Windows/*.obj
 **/keylogger/Windows/*.pdb
 
+# Environment and local secrets
+.env
+*.env
+!.env.example
+
+# Python / database runtime files
+__pycache__/
+*.py[cod]
+**/__pycache__/
+backend/database/*.db
+backend/database/*.db-journal
+backend/database/*.db-wal
+backend/database/*.db-shm
+
 # OS noise
 .DS_Store
 Thumbs.db
