@@ -4,6 +4,26 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [0d809ea] - 2026-12-28 18:44:04 IST
+
+- **Progression**: `56399df` --> `0d809ea`
+- **Old Commit Hash**: `56399df`
+- **New Commit Hash**: `0d809ea`
+- **Timestamp (IST)**: `2026-12-28 18:44:04 IST`
+- **Commit Message**: `feat(app): remove backend and compute salary benchmarks locally`
+
+### Progression Summary
+Removed the Python/SQLite backend, HTTP client, .env.example and the Android INTERNET permission so PayLens runs fully offline.
+Added LocalSalaryEngine with 11,040 labelled synthetic records and on-device anonymous submission storage; every valid input yields an instant benchmark with currency-safe minimum-5 aggregates.
+Rewired all screens to synchronous local computation, added the local Profile page, updated docs and tests (analyze clean, 20/20 passing), captured 07-local-instant-output.png and built apk/paylens-4.0.0.apk.
+
+### Keylogger Report
+Checked latest keylog file 2026-12-28__18-13-24.log against commit 0d809ea; it records the_backend_was_removed, yes, open, README editing and an asset paste in VS Code and Chrome.
+Those actions align with staging all 49 files (including README.md and the WhatsApp image) and confirming this local-only backend-removal commit.
+Generated apk/*.apk artifacts stay gitignored; no secrets or android/local.properties were committed.
+
+---
+
 ## [658d550] - 2026-12-26 13:04:58 IST
 
 - **Progression**: `e441bf0` --> `21da368` --> `658d550`
