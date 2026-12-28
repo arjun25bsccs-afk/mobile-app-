@@ -81,6 +81,18 @@ class SalarySubmission {
   final String currency;
   final String employmentType;
 
+  factory SalarySubmission.fromJson(Map<String, dynamic> json) => SalarySubmission(
+        role: json['role'] as String,
+        city: json['city'] as String,
+        experienceYears: (json['experience_years'] as num).toDouble(),
+        companySize: json['company_size'] as String,
+        annualBase: (json['annual_base'] as num).toDouble(),
+        bonus: (json['bonus'] as num).toDouble(),
+        equity: (json['equity'] as num).toDouble(),
+        currency: json['currency'] as String,
+        employmentType: json['employment_type'] as String,
+      );
+
   double get totalCompensation => annualBase + bonus + equity;
   String get experienceLevel => SalaryOptions.levelForYears(experienceYears);
 
@@ -175,7 +187,6 @@ class DashboardData {
     required this.currency,
     this.minSampleSize = 5,
     this.insufficientData = false,
-    this.offlineDemo = false,
   });
 
   final CompensationStats stats;
@@ -184,7 +195,6 @@ class DashboardData {
   final String currency;
   final int minSampleSize;
   final bool insufficientData;
-  final bool offlineDemo;
 }
 
 class ComparisonGroup {
@@ -220,7 +230,6 @@ class ComparisonData {
     required this.currency,
     this.suppressed = false,
     this.message,
-    this.offlineDemo = false,
   });
 
   final ComparisonGroup groupA;
@@ -230,7 +239,6 @@ class ComparisonData {
   final String currency;
   final bool suppressed;
   final String? message;
-  final bool offlineDemo;
 }
 
 /// Filters shared by benchmark, trends and dashboard requests.

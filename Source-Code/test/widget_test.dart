@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:career_specific_applications/main.dart';
+import 'package:career_specific_applications/models/user_profile.dart';
 import 'package:career_specific_applications/pages/not_found_page.dart';
 import 'package:career_specific_applications/styles/routes.dart';
 import 'package:career_specific_applications/utils/formatters.dart';
@@ -39,14 +40,28 @@ void main() {
   });
 
   testWidgets('landing page renders hero and navigation landmarks', (tester) async {
-    await tester.pumpWidget(CareerSpecificApp());
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    await tester.pumpWidget(const CareerSpecificApp(
+      initialProfile: UserProfile(
+        alias: 'Test User',
+        role: 'Software Engineer',
+        city: 'Bengaluru',
+        currency: 'INR',
+      ),
+    ));
     await tester.pumpAndSettle();
 
     expect(find.text('Know what you should earn.'), findsOneWidget);
     expect(find.text('Explore benchmark'), findsOneWidget);
-    expect(find.text('Anonymous by design'), findsOneWidget);
+    expect(find.textContaining('Share anonymously'), findsWidgets);
     expect(find.text('PayLens'), findsWidgets);
     expect(AppRoutes.all, contains(AppRoutes.negotiation));
+    expect(AppRoutes.all, contains(AppRoutes.profile));
   });
 
   testWidgets('not-found page explains the missing route', (tester) async {

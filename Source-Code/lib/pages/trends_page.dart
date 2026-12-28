@@ -1,17 +1,15 @@
 import 'package:material_ui/material_ui.dart';
-import '../components/async_state.dart';
 import '../components/charts.dart';
 import '../components/filters.dart';
 import '../models/salary_models.dart';
-import '../services/api_service.dart';
 import '../services/app_scopes.dart';
-import '../services/demo_data.dart';
+import '../services/local_salary_engine.dart';
 import '../styles/colors.dart';
 import '../styles/components.dart';
 import '../styles/spacing.dart';
 import '../utils/formatters.dart';
 
-/// Median salary trends across months or quarters.
+/// Instant median salary trends across months or quarters.
 class TrendsPage extends StatefulWidget {
   const TrendsPage({super.key});
 
@@ -22,58 +20,13 @@ class TrendsPage extends StatefulWidget {
 class _TrendsPageState extends State<TrendsPage> {
   SalaryFilters _filters = const SalaryFilters(currency: 'INR');
   String _period = 'month';
-  List<TrendPoint> _points = const [];
-  bool _loading = true;
-  bool _offlineDemo = false;
-  String? _error;
-
-  bool _initialized = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_initialized) {
-      _initialized = true;
-      _load();
-    }
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final points = await ApiScope.of(context).trends(_filters, period: _period);
-      if (!mounted) return;
-      setState(() {
-        _points = points;
-        _offlineDemo = false;
-        _loading = false;
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.message;
-        _loading = false;
-      });
-    }
-  }
-
-  void _useDemo() {
-    setState(() {
-      _points = DemoData.trends(_filters, _period);
-      _offlineDemo = true;
-      _error = null;
-      _loading = false;
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final change = _points.length >= 2 && _points.first.median > 0
-        ? ((_points.last.median - _points.first.median) / _points.first.median) * 100
+    final points = EngineScope.of(context).trends(_filters, period: _period);
+    final change = points.length >= 2 && points.first.median > 0
+        ? ((points.last.median - points.first.median) / points.first.median) * 100
         : null;
     return SingleChildScrollView(
       padding: EdgeInsets.all(AppSpacing.responsivePadding(context)),
@@ -84,17 +37,13 @@ class _TrendsPageState extends State<TrendsPage> {
             title: 'Salary Trends',
             subtitle: 'Track median annual compensation over time for matching filters.',
             trailing: DataOriginBadge(
-              isSynthetic: _points.any((p) => p.syntheticCount > 0),
-              offline: _offlineDemo,
+              isSynthetic: points.any((p) => p.syntheticCount > 0),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
           FilterPanel(
             filters: _filters,
-            onChanged: (next) {
-              setState(() => _filters = next);
-              _load();
-            },
+            onChanged: (next) => setState(() => _filters = next),
             showCompanySize: false,
           ),
           const SizedBox(height: AppSpacing.md),
@@ -109,31 +58,19 @@ class _TrendsPageState extends State<TrendsPage> {
                   ButtonSegment(value: 'quarter', label: Text('Quarterly'), icon: Icon(Icons.date_range_outlined)),
                 ],
                 selected: {_period},
-                onSelectionChanged: (value) {
-                  setState(() => _period = value.first);
-                  _load();
-                },
+                onSelectionChanged: (value) => setState(() => _period = value.first),
               ),
               const PillBadge(label: 'Min 5 records per period', icon: Icons.privacy_tip_outlined),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          if (_offlineDemo) ...[
-            OfflineDemoBanner(onReconnect: _load),
-            const SizedBox(height: AppSpacing.md),
-          ],
-          if (_error != null) ...[
-            ApiErrorBanner(message: _error!, onRetry: _load, onUseDemo: _useDemo),
-            const SizedBox(height: AppSpacing.md),
-          ],
-          if (_loading)
-            const LoadingPanel()
-          else if (_points.isEmpty)
-            EmptyStateCard(
-              title: 'Not enough trend data',
-              message: 'Each period needs at least 5 records in $_filters.currency. '
-                  'Broaden filters or switch granularity.',
-              action: SecondaryButton(label: 'Use offline demo', onPressed: _useDemo),
+          if (points.isEmpty)
+            InfoCallout(
+              icon: Icons.privacy_tip_outlined,
+              tone: InfoTone.warning,
+              message: 'Not enough trend data for ${_filters.currency} with these filters. '
+                  'Each period needs at least ${LocalSalaryEngine.minSampleSize} records. '
+                  'Broaden filters or switch currency.',
             )
           else ...[
             LayoutBuilder(
@@ -144,9 +81,9 @@ class _TrendsPageState extends State<TrendsPage> {
                 final cards = [
                   StatTile(
                     label: 'Latest median',
-                    value: Formatters.currency(_points.last.median,
+                    value: Formatters.currency(points.last.median,
                         currency: _filters.currency, compact: true),
-                    caption: _points.last.period,
+                    caption: points.last.period,
                     accent: AppColors.tealDark,
                   ),
                   StatTile(
@@ -158,8 +95,8 @@ class _TrendsPageState extends State<TrendsPage> {
                   ),
                   StatTile(
                     label: 'Visible periods',
-                    value: '${_points.length}',
-                    caption: '${_points.fold<int>(0, (sum, p) => sum + p.count)} total records',
+                    value: '${points.length}',
+                    caption: '${points.fold<int>(0, (sum, p) => sum + p.count)} total records',
                     icon: Icons.show_chart_outlined,
                   ),
                 ];
@@ -180,7 +117,7 @@ class _TrendsPageState extends State<TrendsPage> {
                   Text('Tap a point or period label to inspect its median and sample size.',
                       style: theme.textTheme.bodySmall),
                   const SizedBox(height: 16),
-                  InteractiveTrendChart(points: _points, currency: _filters.currency),
+                  InteractiveTrendChart(points: points, currency: _filters.currency),
                 ],
               ),
             ),
@@ -201,7 +138,7 @@ class _TrendsPageState extends State<TrendsPage> {
                         DataColumn(label: Text('Source')),
                       ],
                       rows: [
-                        for (final point in _points.reversed)
+                        for (final point in points.reversed)
                           DataRow(cells: [
                             DataCell(Text(point.period)),
                             DataCell(Text(Formatters.currency(point.median,
@@ -221,7 +158,8 @@ class _TrendsPageState extends State<TrendsPage> {
             InfoCallout(
               icon: Icons.science_outlined,
               message: 'Trend lines reflect aggregated synthetic demonstration data plus '
-                  'anonymous submissions. Periods with fewer than 5 matching records are omitted.',
+                  'your anonymous on-device inputs. Periods with fewer than '
+                  '${LocalSalaryEngine.minSampleSize} matching records are omitted.',
             ),
           ],
         ],

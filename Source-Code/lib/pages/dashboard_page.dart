@@ -1,18 +1,15 @@
 import 'package:material_ui/material_ui.dart';
-import '../components/async_state.dart';
 import '../components/charts.dart';
 import '../components/filters.dart';
 import '../models/salary_models.dart';
-import '../services/api_service.dart';
 import '../services/app_scopes.dart';
-import '../services/demo_data.dart';
 import '../styles/colors.dart';
 import '../styles/components.dart';
 import '../styles/routes.dart';
 import '../styles/spacing.dart';
 import '../utils/formatters.dart';
 
-/// Aggregated analytics dashboard connected to the backend.
+/// Instant, on-device aggregated analytics dashboard.
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key, this.onNavigate});
 
@@ -25,21 +22,6 @@ class DashboardPage extends StatefulWidget {
 class _DashboardPageState extends State<DashboardPage> {
   SalaryFilters _filters = const SalaryFilters(currency: 'INR');
   final TextEditingController _salaryController = TextEditingController();
-  DashboardData? _data;
-  bool _loading = true;
-  bool _offlineDemo = false;
-  String? _error;
-
-  bool _initialized = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_initialized) {
-      _initialized = true;
-      _load();
-    }
-  }
 
   @override
   void dispose() {
@@ -49,50 +31,14 @@ class _DashboardPageState extends State<DashboardPage> {
 
   ValueChanged<String> get _navigate => widget.onNavigate ?? NavigationScope.of(context);
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    final salary = double.tryParse(_salaryController.text.trim().replaceAll(',', ''));
-    try {
-      final api = ApiScope.of(context);
-      final data = await api.dashboard(_filters,
-          salary: salary != null && salary > 0 ? salary : null);
-      if (!mounted) return;
-      setState(() {
-        _data = data;
-        _offlineDemo = false;
-        _loading = false;
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.message;
-        _loading = false;
-      });
-    }
-  }
-
-  void _useDemo() {
-    final salary = double.tryParse(_salaryController.text.trim().replaceAll(',', ''));
-    setState(() {
-      _data = DemoData.dashboard(_filters,
-          salary: salary != null && salary > 0 ? salary : null);
-      _offlineDemo = true;
-      _error = null;
-      _loading = false;
-    });
-  }
-
-  void _updateFilters(SalaryFilters next) {
-    setState(() => _filters = next);
-    _load();
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final engine = EngineScope.of(context);
+    final salary = double.tryParse(_salaryController.text.trim().replaceAll(',', ''));
+    final data = engine.dashboard(_filters,
+        salary: salary != null && salary > 0 ? salary : null);
+
     return SingleChildScrollView(
       padding: EdgeInsets.all(AppSpacing.responsivePadding(context)),
       child: Column(
@@ -100,27 +46,17 @@ class _DashboardPageState extends State<DashboardPage> {
         children: [
           SectionHeading(
             title: 'Dashboard',
-            subtitle: 'Aggregated market snapshot by role, city and experience.',
+            subtitle: 'Instant aggregated market snapshot by role, city and experience.',
             trailing: Wrap(
               spacing: 8,
               children: [
-                DataOriginBadge(
-                    isSynthetic: _data?.stats.hasSynthetic ?? true,
-                    offline: _offlineDemo),
+                DataOriginBadge(isSynthetic: data.stats.hasSynthetic),
               ],
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          FilterPanel(filters: _filters, onChanged: _updateFilters),
+          FilterPanel(filters: _filters, onChanged: (next) => setState(() => _filters = next)),
           const SizedBox(height: AppSpacing.md),
-          if (_offlineDemo) ...[
-            OfflineDemoBanner(onReconnect: _load),
-            const SizedBox(height: AppSpacing.md),
-          ],
-          if (_error != null) ...[
-            ApiErrorBanner(message: _error!, onRetry: _load, onUseDemo: _useDemo),
-            const SizedBox(height: AppSpacing.md),
-          ],
           SectionCard(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
@@ -130,31 +66,26 @@ class _DashboardPageState extends State<DashboardPage> {
                 Expanded(
                   child: TextField(
                     controller: _salaryController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Your annual total compensation (optional, session only)',
+                    keyboardType: TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText: 'Your annual total compensation (optional, on device only)',
                       hintText: 'e.g. 1800000',
                       border: InputBorder.none,
                       isDense: true,
                     ),
-                    onSubmitted: (_) => _load(),
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => setState(() {}),
                   ),
                 ),
-                PrimaryButton(label: 'Check percentile', onPressed: _load, compact: true),
+                PrimaryButton(
+                    label: 'Check percentile',
+                    onPressed: () => setState(() {}),
+                    compact: true),
               ],
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          if (_loading)
-            const LoadingPanel()
-          else if (_data == null)
-            EmptyStateCard(
-              title: 'No data available',
-              message: 'Start the backend server or load offline synthetic demonstration data.',
-              action: SecondaryButton(label: 'Use offline demo', onPressed: _useDemo),
-            )
-          else
-            _DashboardContent(data: _data!, navigate: _navigate, theme: theme),
+          _DashboardContent(data: data, navigate: _navigate, theme: theme),
         ],
       ),
     );
@@ -230,8 +161,9 @@ class _DashboardContent extends StatelessWidget {
           InfoCallout(
             icon: Icons.privacy_tip_outlined,
             tone: InfoTone.warning,
-            message: 'Fewer than ${data.minSampleSize} matching records. '
-                'Aggregates are suppressed to protect anonymity — broaden your filters.',
+            message: 'Fewer than ${data.minSampleSize} matching records in ${data.currency}. '
+                'Aggregates are suppressed to protect anonymity — broaden your filters or '
+                'switch currency.',
           ),
           const SizedBox(height: AppSpacing.md),
         ],
@@ -305,8 +237,9 @@ class _DashboardContent extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
         InfoCallout(
           icon: Icons.verified_user_outlined,
-          message: 'Demonstration records are synthetic. Anonymous submissions '
-              'are aggregated only; individual salary rows are never shown.',
+          message: 'All figures are calculated instantly on your device from synthetic '
+              'demonstration data plus your anonymous inputs. Currencies never mix, '
+              'individual salary rows are never shown, and a minimum of 5 records is required.',
         ),
       ],
     );

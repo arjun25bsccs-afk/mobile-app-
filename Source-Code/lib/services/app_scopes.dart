@@ -1,17 +1,26 @@
 import 'package:material_ui/material_ui.dart';
-import 'api_service.dart';
 
-/// Provides the API client to every page.
-class ApiScope extends InheritedWidget {
-  const ApiScope({super.key, required this.api, required super.child});
+import '../models/user_profile.dart';
+import 'local_salary_engine.dart';
 
-  final ApiService api;
+/// Provides the on-device local salary engine to every page.
+class EngineScope extends InheritedWidget {
+  const EngineScope({
+    super.key,
+    required this.engine,
+    required this.revision,
+    required super.child,
+  });
 
-  static ApiService of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<ApiScope>()!.api;
+  final LocalSalaryEngine engine;
+  final int revision;
+
+  static LocalSalaryEngine of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<EngineScope>()!.engine;
 
   @override
-  bool updateShouldNotify(ApiScope oldWidget) => oldWidget.api != api;
+  bool updateShouldNotify(EngineScope oldWidget) =>
+      oldWidget.engine != engine || oldWidget.revision != revision;
 }
 
 /// Provides named-route navigation to pages inside the shell.
@@ -40,4 +49,25 @@ class ThemeScope extends InheritedNotifier<ValueNotifier<ThemeMode>> {
 
   @override
   bool updateShouldNotify(ThemeScope oldWidget) => false;
+}
+
+/// Provides the local profile preferences to the shell.
+class ProfileScope extends InheritedWidget {
+  const ProfileScope({
+    super.key,
+    required this.profile,
+    required super.child,
+  });
+
+  final UserProfile profile;
+
+  static ProfileScope of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ProfileScope>()!;
+
+  static ProfileScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ProfileScope>();
+
+  @override
+  bool updateShouldNotify(ProfileScope oldWidget) =>
+      oldWidget.profile != profile;
 }

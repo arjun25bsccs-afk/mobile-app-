@@ -200,29 +200,22 @@ class PillBadge extends StatelessWidget {
   }
 }
 
-/// Clearly marks whether figures come from synthetic demo records or submissions.
+/// Clearly marks whether figures come from synthetic demonstration records
+/// or from the user's own anonymous on-device inputs.
 class DataOriginBadge extends StatelessWidget {
-  const DataOriginBadge({super.key, required this.isSynthetic, this.offline = false});
+  const DataOriginBadge({super.key, this.isSynthetic = true});
 
   final bool isSynthetic;
-  final bool offline;
 
   @override
-  Widget build(BuildContext context) {
-    final label = offline
-        ? 'Offline synthetic demo'
-        : isSynthetic
-            ? 'Synthetic demonstration data'
-            : 'Market data (synthetic + anonymous)';
-    return PillBadge(
-      label: label,
-      icon: Icons.science_outlined,
-      background: isSynthetic || offline
-          ? AppColors.warning.withValues(alpha: 0.12)
-          : AppColors.teal.withValues(alpha: 0.12),
-      foreground: isSynthetic || offline ? AppColors.warning : AppColors.tealDark,
-    );
-  }
+  Widget build(BuildContext context) => PillBadge(
+        label: isSynthetic ? 'Synthetic demonstration data' : 'Your anonymous input',
+        icon: Icons.science_outlined,
+        background: isSynthetic
+            ? AppColors.warning.withValues(alpha: 0.12)
+            : AppColors.teal.withValues(alpha: 0.12),
+        foreground: isSynthetic ? AppColors.warning : AppColors.tealDark,
+      );
 }
 
 class InfoCallout extends StatelessWidget {

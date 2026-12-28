@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../services/app_scopes.dart';
 import '../styles/colors.dart';
 import '../styles/routes.dart';
 import '../styles/spacing.dart';
@@ -214,6 +215,11 @@ class _Sidebar extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  _ProfileCard(
+                    onNavigate: onNavigate,
+                    currentRoute: currentRoute,
+                  ),
+                  const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -226,7 +232,7 @@ class _Sidebar extends StatelessWidget {
                         SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            '100% anonymous · No employer or identity collected',
+                            '100% anonymous — No employer or identity collected',
                             style: TextStyle(color: Color(0xFFCFE0F0), fontSize: 11, height: 1.4),
                           ),
                         ),
@@ -305,6 +311,59 @@ class _SidebarTile extends StatelessWidget {
   }
 }
 
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({required this.onNavigate, required this.currentRoute});
+
+  final ValueChanged<String> onNavigate;
+  final String currentRoute;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = ProfileScope.maybeOf(context);
+    final profile = scope?.profile;
+    final name = profile?.displayName ?? 'Guest';
+    final initials = profile?.initials ?? 'G';
+    final selected = currentRoute == AppRoutes.profile;
+    return Material(
+      color: selected ? AppColors.teal.withValues(alpha: 0.2) : AppColors.navySoft,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => onNavigate(AppRoutes.profile),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 16,
+                backgroundColor: AppColors.teal,
+                child: Text(initials,
+                    style: const TextStyle(
+                        color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    const Text('Local profile · on device',
+                        style: TextStyle(color: Color(0xFF9FC0DA), fontSize: 10.5)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: Color(0xFF9FC0DA), size: 18),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _MobileAppBar extends StatelessWidget implements PreferredSizeWidget {
   const _MobileAppBar({
     required this.currentRoute,
@@ -346,6 +405,13 @@ class _MobileAppBar extends StatelessWidget implements PreferredSizeWidget {
             onPressed: onToggleTheme,
             icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
           ),
+        IconButton(
+          tooltip: 'Profile',
+          onPressed: () => onNavigate(AppRoutes.profile),
+          icon: Icon(currentRoute == AppRoutes.profile
+              ? Icons.person
+              : Icons.person_outline),
+        ),
         PopupMenuButton<String>(
           tooltip: 'All pages',
           icon: const Icon(Icons.menu_rounded),

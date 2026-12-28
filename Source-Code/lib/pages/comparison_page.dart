@@ -1,16 +1,14 @@
 import 'package:material_ui/material_ui.dart';
-import '../components/async_state.dart';
 import '../components/charts.dart';
 import '../models/salary_models.dart';
-import '../services/api_service.dart';
 import '../services/app_scopes.dart';
-import '../services/demo_data.dart';
+import '../services/local_salary_engine.dart';
 import '../styles/colors.dart';
 import '../styles/components.dart';
 import '../styles/spacing.dart';
 import '../utils/formatters.dart';
 
-/// Side-by-side compensation comparison for two roles, cities or experience levels.
+/// Instant side-by-side compensation comparison for two groups.
 class ComparisonPage extends StatefulWidget {
   const ComparisonPage({super.key});
 
@@ -23,64 +21,12 @@ class _ComparisonPageState extends State<ComparisonPage> {
   String _currency = 'INR';
   String _a = 'Software Engineer';
   String _b = 'Product Manager';
-  ComparisonData? _data;
-  bool _loading = true;
-  bool _offlineDemo = false;
-  String? _error;
 
   List<String> get _choices => switch (_metric) {
         'city' => SalaryOptions.cities,
         'experience' => SalaryOptions.experienceLevels,
         _ => SalaryOptions.roles,
       };
-
-  bool _initialized = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_initialized) {
-      _initialized = true;
-      _load();
-    }
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final data = await ApiScope.of(context).comparison(
-        metric: _metric,
-        valueA: _a,
-        valueB: _b,
-        currency: _currency,
-      );
-      if (!mounted) return;
-      setState(() {
-        _data = data;
-        _offlineDemo = false;
-        _loading = false;
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.message;
-        _loading = false;
-      });
-    }
-  }
-
-  void _useDemo() {
-    setState(() {
-      _data = DemoData.comparison(
-          metric: _metric, valueA: _a, valueB: _b, currency: _currency);
-      _offlineDemo = true;
-      _error = null;
-      _loading = false;
-    });
-  }
 
   void _setMetric(String metric) {
     final choices = switch (metric) {
@@ -93,22 +39,24 @@ class _ComparisonPageState extends State<ComparisonPage> {
       _a = choices[0];
       _b = choices[1];
     });
-    _load();
   }
 
-  void _swap() {
-    setState(() {
-      final temp = _a;
-      _a = _b;
-      _b = temp;
-    });
-    _load();
-  }
+  void _swap() => setState(() {
+        final temp = _a;
+        _a = _b;
+        _b = temp;
+      });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final choices = _choices;
+    final data = EngineScope.of(context).comparison(
+      metric: _metric,
+      valueA: _a,
+      valueB: _b,
+      currency: _currency,
+    );
     return SingleChildScrollView(
       padding: EdgeInsets.all(AppSpacing.responsivePadding(context)),
       child: Column(
@@ -116,11 +64,8 @@ class _ComparisonPageState extends State<ComparisonPage> {
         children: [
           SectionHeading(
             title: 'Salary Comparison',
-            subtitle: 'Compare medians and interquartile ranges between two groups.',
-            trailing: DataOriginBadge(
-              isSynthetic: true,
-              offline: _offlineDemo,
-            ),
+            subtitle: 'Compare medians and interquartile ranges between two groups instantly.',
+            trailing: const DataOriginBadge(isSynthetic: true),
           ),
           const SizedBox(height: AppSpacing.md),
           SectionCard(
@@ -148,10 +93,7 @@ class _ComparisonPageState extends State<ComparisonPage> {
                       for (final code in SalaryOptions.currencies)
                         DropdownMenuItem<String>(value: code, child: Text(code)),
                     ],
-                    onChanged: (v) {
-                      setState(() => _currency = v ?? 'INR');
-                      _load();
-                    },
+                    onChanged: (v) => setState(() => _currency = v ?? 'INR'),
                   ),
                   AppDropdown<String>(
                     label: 'Group A',
@@ -161,11 +103,7 @@ class _ComparisonPageState extends State<ComparisonPage> {
                       for (final choice in choices)
                         DropdownMenuItem<String>(value: choice, child: Text(choice)),
                     ],
-                    onChanged: (v) {
-                      if (v == null) return;
-                      setState(() => _a = v);
-                      _load();
-                    },
+                    onChanged: (v) => setState(() => _a = v ?? _a),
                   ),
                   AppDropdown<String>(
                     label: 'Group B',
@@ -175,11 +113,7 @@ class _ComparisonPageState extends State<ComparisonPage> {
                       for (final choice in choices)
                         DropdownMenuItem<String>(value: choice, child: Text(choice)),
                     ],
-                    onChanged: (v) {
-                      if (v == null) return;
-                      setState(() => _b = v);
-                      _load();
-                    },
+                    onChanged: (v) => setState(() => _b = v ?? _b),
                   ),
                 ];
                 return Wrap(
@@ -204,24 +138,7 @@ class _ComparisonPageState extends State<ComparisonPage> {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          if (_offlineDemo) ...[
-            OfflineDemoBanner(onReconnect: _load),
-            const SizedBox(height: AppSpacing.md),
-          ],
-          if (_error != null) ...[
-            ApiErrorBanner(message: _error!, onRetry: _load, onUseDemo: _useDemo),
-            const SizedBox(height: AppSpacing.md),
-          ],
-          if (_loading)
-            const LoadingPanel()
-          else if (_data == null)
-            EmptyStateCard(
-              title: 'Comparison unavailable',
-              message: 'Choose two distinct groups or connect to the backend.',
-              action: SecondaryButton(label: 'Use offline demo', onPressed: _useDemo),
-            )
-          else
-            _ComparisonContent(data: _data!, theme: theme),
+          _ComparisonContent(data: data, theme: theme),
         ],
       ),
     );
@@ -249,7 +166,8 @@ class _ComparisonContent extends StatelessWidget {
             icon: Icons.privacy_tip_outlined,
             tone: suppressed ? InfoTone.warning : InfoTone.info,
             message: data.message ??
-                'Each group needs at least 5 records in ${data.currency}.',
+                'Each group needs at least ${LocalSalaryEngine.minSampleSize} '
+                    'records in ${data.currency}.',
           ),
           const SizedBox(height: AppSpacing.md),
         ],

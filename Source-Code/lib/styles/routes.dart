@@ -9,6 +9,7 @@ abstract final class AppRoutes {
   static const String trends = '/trends';
   static const String comparison = '/compare';
   static const String negotiation = '/negotiation';
+  static const String profile = '/profile';
 
   static const List<String> all = [
     home,
@@ -18,6 +19,7 @@ abstract final class AppRoutes {
     trends,
     comparison,
     negotiation,
+    profile,
   ];
 }
 
@@ -38,5 +40,6 @@ abstract final class AppNavigation {
     AppNavItem(route: AppRoutes.trends, label: 'Trends', icon: Icons.show_chart_outlined),
     AppNavItem(route: AppRoutes.comparison, label: 'Compare', icon: Icons.compare_arrows_outlined),
     AppNavItem(route: AppRoutes.negotiation, label: 'Negotiation', icon: Icons.handshake_outlined),
+    AppNavItem(route: AppRoutes.profile, label: 'Profile', icon: Icons.person_outline),
   ];
 }

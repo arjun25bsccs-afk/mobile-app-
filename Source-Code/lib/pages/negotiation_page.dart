@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../models/salary_models.dart';
-import '../services/api_service.dart';
 import '../services/app_scopes.dart';
-import '../services/demo_data.dart';
+import '../services/local_salary_engine.dart';
 import '../styles/colors.dart';
 import '../styles/components.dart';
 import '../styles/spacing.dart';
@@ -28,9 +27,6 @@ class _NegotiationPageState extends State<NegotiationPage> {
   String? _city = SalaryOptions.cities[0];
   String _scenario = 'Job offer';
   CompensationStats? _anchor;
-  bool _loadingAnchor = false;
-  bool _offlineDemo = false;
-  String? _anchorError;
   final Set<int> _checked = {};
 
   @override
@@ -45,44 +41,17 @@ class _NegotiationPageState extends State<NegotiationPage> {
   double? get _target => double.tryParse(_targetController.text.replaceAll(',', ''));
   double? get _market => double.tryParse(_marketController.text.replaceAll(',', ''));
 
-  Future<void> _loadMarketAnchor() async {
-    setState(() {
-      _loadingAnchor = true;
-      _anchorError = null;
-    });
-    try {
-      final stats = await ApiScope.of(context).benchmarks(SalaryFilters(
-        role: _role,
-        city: _city,
-        currency: _currency,
-      ));
-      if (!mounted) return;
-      setState(() {
-        _anchor = stats;
-        _marketController.text = stats.median.toStringAsFixed(0);
-        _offlineDemo = false;
-        _loadingAnchor = false;
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _anchorError = e.message;
-        _loadingAnchor = false;
-      });
-    }
-  }
-
-  void _useDemoAnchor() {
-    final stats = DemoData.benchmarks(SalaryFilters(
+  void _loadMarketAnchor() {
+    final stats = EngineScope.of(context).benchmarks(SalaryFilters(
       role: _role,
       city: _city,
       currency: _currency,
     ));
     setState(() {
       _anchor = stats;
-      _marketController.text = stats.median.toStringAsFixed(0);
-      _offlineDemo = true;
-      _anchorError = null;
+      if (stats.count >= LocalSalaryEngine.minSampleSize) {
+        _marketController.text = stats.median.toStringAsFixed(0);
+      }
     });
   }
 
@@ -173,7 +142,7 @@ class _NegotiationPageState extends State<NegotiationPage> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  Text('2. Pull a market anchor (optional)', style: theme.textTheme.titleLarge),
+                  Text('2. Load a local market anchor (optional)', style: theme.textTheme.titleLarge),
                   const SizedBox(height: 10),
                   LayoutBuilder(
                     builder: (context, constraints) {
@@ -220,35 +189,20 @@ class _NegotiationPageState extends State<NegotiationPage> {
                             runSpacing: 8,
                             children: [
                               PrimaryButton(
-                                label: 'Fetch market median',
+                                label: 'Load market median',
                                 icon: Icons.analytics_outlined,
-                                isLoading: _loadingAnchor,
                                 compact: true,
-                                onPressed: _loadingAnchor ? null : _loadMarketAnchor,
-                              ),
-                              SecondaryButton(
-                                label: 'Offline demo anchor',
-                                onPressed: _useDemoAnchor,
+                                onPressed: _loadMarketAnchor,
                               ),
                             ],
                           ),
-                          if (_anchorError != null) ...[
-                            const SizedBox(height: 10),
-                            InfoCallout(
-                                icon: Icons.cloud_off_outlined,
-                                tone: InfoTone.error,
-                                message: _anchorError!,
-                                action: TextButton(
-                                    onPressed: _useDemoAnchor,
-                                    child: const Text('Use demo'))),
-                          ],
                           if (_anchor != null) ...[
                             const SizedBox(height: 10),
                             InfoCallout(
                               icon: Icons.science_outlined,
-                              tone: _offlineDemo ? InfoTone.warning : InfoTone.info,
-                              message: '${_offlineDemo ? 'Offline synthetic demo' : 'Market'} '
-                                  'anchor for $_role in $_city ($_currency): median '
+                              tone: InfoTone.info,
+                              message: 'Local synthetic anchor for $_role in $_city '
+                                  '($_currency): median '
                                   '${Formatters.currency(_anchor!.median, currency: _currency, compact: true)}, '
                                   'p75 ${Formatters.currency(_anchor!.p75, currency: _currency, compact: true)} '
                                   '(n=${_anchor!.count}).',

@@ -1,32 +1,35 @@
 # Implementation Plan — Career Specific Applications
 
 ## Goal
-A salary benchmarking app where professionals anonymously share compensation by role, city,
-experience and company size, then compare their pay against market ranges and use negotiation
-guidance for appraisals and job offers. No personal identifiers are collected.
+A fully offline salary benchmarking app where professionals anonymously enter compensation by
+role, city, experience and company size, then immediately see where they stand against clearly
+labelled synthetic demonstration aggregates and use negotiation guidance for appraisals and job
+offers. No backend, no login, and no personal identifiers.
 
 ## Screens & navigation
 | Route | Screen | Purpose |
 |---|---|---|
 | `/` | Landing | Hero, benefits of anonymous sharing, feature highlights, CTA |
-| `/dashboard` | Dashboard | Average, median, sample count, percentile, trends, quick actions |
+| `/dashboard` | Dashboard | Average, median, sample count, live percentile, trends, quick actions |
 | `/benchmark` | Salary Benchmark | Filtered min/median/max, p25/p75, sample counts |
-| `/share` | Share Salary | Anonymous submission form with validation |
+| `/share` | Share Salary | Anonymous input form with instant on-device benchmark output |
 | `/trends` | Salary Trends | Interactive monthly/quarterly median charts |
 | `/compare` | Salary Comparison | Compare two roles / cities / experience groups |
 | `/negotiation` | Negotiation Tips | Advice, checklists, phrases, session planner |
+| `/profile` | Profile | On-device display preferences (no account) |
 | any other | Not Found | Recovery navigation |
 
 Navigation: responsive sidebar/rail on tablet & desktop, bottom bar on mobile, active states.
 
-## Data model & persistence
-- SQLite database (`backend/database/salary_benchmark.db`), configured by `DB_PATH`.
-- Table `salary_submissions`: role, city, experience_years, experience_level, company_size,
-  annual_base, bonus, equity, total_compensation, currency, employment_type, submission_date,
-  data_source (`synthetic` | `user_submitted`), dedupe_hash, created_at. No PII columns.
-- Repeatable deterministic seed script generates clearly labeled synthetic records.
-- Flutter is online-first against the backend API, with an explicitly labeled offline synthetic
-  fallback when the backend is unreachable; negotiation planner values stay in memory only.
+## Data model & local persistence
+- Deterministic synthetic demonstration catalogue generated in Dart
+  (`local_salary_engine.dart`, 11,040 records across INR and smaller USD/EUR/GBP sets). All rows are
+  invented for demonstration and labelled synthetic.
+- Anonymous submissions entered on `/share` are added to the in-memory engine immediately and
+  persisted on-device with `shared_preferences` (`SubmissionStore`). No PII fields exist.
+- Every result is computed synchronously in Dart (no HTTP client, no server). Aggregate-only
+  output; minimum sample size 5; strict currency separation.
+- Negotiation planner values stay in memory only.
 
 ## Theme & lib/ structure
 Material 3, navy (`#0B1F3A`), teal (`#0F9D8A`), white/soft slate surfaces; light and dark themes.
@@ -35,20 +38,14 @@ Material 3, navy (`#0B1F3A`), teal (`#0F9D8A`), white/soft slate surfaces; light
 Source-Code/lib/
   main.dart
   styles/      colors.dart, typography.dart, theme.dart, spacing.dart, components.dart
-  models/      salary_models.dart
-  services/    api_service.dart, demo_data.dart
+  models/      salary_models.dart, user_profile.dart
+  services/    local_salary_engine.dart, submission_store.dart,
+               profile_store.dart, app_scopes.dart
   utils/       formatters.dart, validators.dart
-  components/  app_shell.dart, widgets.dart, charts.dart
+  components/  app_shell.dart, empty_state.dart, charts.dart, filters.dart
   pages/       landing_page.dart, dashboard_page.dart, benchmark_page.dart,
                share_salary_page.dart, trends_page.dart, comparison_page.dart,
-               negotiation_page.dart, not_found_page.dart
-backend/
-  server.py
-  config.py
-  api/         handlers.py, validation.py, stats.py, security.py
-  database/    db.py, schema.sql
-  scripts/     seed.py
-  tests/       test_api.py
+               negotiation_page.dart, profile_page.dart, not_found_page.dart
 assets/screenshots/  NN-short-name.png
 ```
 
@@ -57,12 +54,13 @@ assets/screenshots/  NN-short-name.png
 |---|---|---|---|
 | M1 | Setup, template files, folder skeleton | — | `flutter analyze`, `flutter test`, Chrome boot |
 | M2 | Design system, landing page, navigation shell, not-found | `01-landing.png` | analyze, test, Chrome |
-| M3 | Backend server, SQLite schema, seed, submission & benchmark APIs | `02-api-dashboard.png` | `python -m unittest discover backend/tests`, curl |
-| M4 | Dashboard + Share Salary + validation + integration | `03-share-salary.png` | analyze, test, Chrome |
-| M5 | Benchmark search + trends + comparison + backend charts | `04-benchmark-trends.png` | analyze, test, Chrome |
-| M6 | Negotiation tips + planner + responsive/a11y polish, docs | `05-negotiation.png`, `06-dashboard.png` | analyze, test, backend tests, Chrome |
+| M3 | Local synthetic engine, aggregate stats, currency separation | `02-api-dashboard.png` | analyze, test, Chrome |
+| M4 | Dashboard + Share Salary + instant input-to-output | `03-share-salary.png` | analyze, test, Chrome |
+| M5 | Benchmark search + trends + comparison + local charts | `04-benchmark-trends.png` | analyze, test, Chrome |
+| M6 | Negotiation tips + planner + profile + responsive/a11y polish | `05-negotiation.png`, `06-dashboard.png` | analyze, test, Chrome |
+| M7 | Remove backend, local-only engine, offline APK | `07-local-instant-output.png` | analyze, test, `flutter build apk --release` |
 
 ## Risks / open questions
 - `JAVA_HOME` is not set globally; a JDK 17 exists at `C:\android-toolchain\jdk\jdk-17.0.21.1+2`. Set `JAVA_HOME` and prepend its `bin` to `PATH` before `flutter build apk --release`.
-- `python` is not on PATH (Store alias); use `C:\Users\arjun\AppData\Local\Python\bin\python.exe` or add to PATH locally.
-- Individual salary records are never returned by aggregation endpoints; minimum sample size is 5.
+- Demonstration figures are synthetic, not verified real compensation data.
+- Individual salary records are never displayed; minimum sample size is 5.

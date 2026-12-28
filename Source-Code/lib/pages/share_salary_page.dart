@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../models/salary_models.dart';
-import '../services/api_service.dart';
 import '../services/app_scopes.dart';
+import '../services/local_salary_engine.dart';
 import '../styles/colors.dart';
 import '../styles/components.dart';
 import '../styles/routes.dart';
@@ -9,11 +9,13 @@ import '../styles/spacing.dart';
 import '../utils/formatters.dart';
 import '../utils/validators.dart';
 
-/// Anonymous salary submission form. No identity or employer fields exist.
+/// Anonymous salary input form with instant on-device benchmark output.
+/// No identity or employer fields exist and no backend is required.
 class ShareSalaryPage extends StatefulWidget {
-  const ShareSalaryPage({super.key, this.onNavigate});
+  const ShareSalaryPage({super.key, this.onNavigate, this.onPersist});
 
   final ValueChanged<String>? onNavigate;
+  final Future<void> Function()? onPersist;
 
   @override
   State<ShareSalaryPage> createState() => _ShareSalaryPageState();
@@ -31,8 +33,6 @@ class _ShareSalaryPageState extends State<ShareSalaryPage> {
   String? _companySize;
   String _currency = 'INR';
   String _employmentType = 'Full-time';
-  bool _submitting = false;
-  String? _error;
   Map<String, dynamic>? _receipt;
 
   @override
@@ -49,12 +49,8 @@ class _ShareSalaryPageState extends State<ShareSalaryPage> {
   double get _equity => double.tryParse(_equityController.text.replaceAll(',', '')) ?? 0;
   double get _total => _base + _bonus + _equity;
 
-  Future<void> _submit() async {
+  void _submit() {
     if (!_formKey.currentState!.validate()) return;
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
     final submission = SalarySubmission(
       role: _role!,
       city: _city!,
@@ -66,20 +62,9 @@ class _ShareSalaryPageState extends State<ShareSalaryPage> {
       currency: _currency,
       employmentType: _employmentType,
     );
-    try {
-      final response = await ApiScope.of(context).submitSalary(submission);
-      if (!mounted) return;
-      setState(() {
-        _receipt = response['data'] as Map<String, dynamic>?;
-        _submitting = false;
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.message;
-        _submitting = false;
-      });
-    }
+    final receipt = EngineScope.of(context).submitSalary(submission);
+    widget.onPersist?.call();
+    setState(() => _receipt = receipt);
   }
 
   void _reset() {
@@ -95,7 +80,6 @@ class _ShareSalaryPageState extends State<ShareSalaryPage> {
       _currency = 'INR';
       _employmentType = 'Full-time';
       _receipt = null;
-      _error = null;
     });
   }
 
@@ -109,10 +93,10 @@ class _ShareSalaryPageState extends State<ShareSalaryPage> {
         children: [
           SectionHeading(
             title: 'Share your salary anonymously',
-            subtitle: 'Contribute one aggregated data point to help peers negotiate fairly.',
+            subtitle: 'Enter your details and get an instant local benchmark — no server needed.',
             trailing: const PillBadge(
-              label: 'No account required',
-              icon: Icons.lock_outline,
+              label: 'Instant result',
+              icon: Icons.bolt_outlined,
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -120,49 +104,18 @@ class _ShareSalaryPageState extends State<ShareSalaryPage> {
             icon: Icons.privacy_tip_outlined,
             tone: InfoTone.info,
             message: 'We never ask for your name, email, phone number, employer name, '
-                'or employee ID. Only role, city, experience band, company size and pay '
-                'figures are stored, and only aggregates are ever displayed.',
+                'or employee ID. Your input stays on this device and is combined with '
+                'clearly labelled synthetic demonstration records into aggregates only '
+                '(minimum 5 records).',
           ),
           const SizedBox(height: AppSpacing.lg),
           if (_receipt != null)
-            SectionCard(
-              borderColor: AppColors.success,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.check_circle_outlined,
-                          color: AppColors.success, size: 28),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text('Thank you for contributing anonymously',
-                            style: theme.textTheme.titleLarge),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Recorded total compensation: ${Formatters.currency(
-                      (_receipt!['total_compensation'] as num?)?.toDouble() ?? _total,
-                      currency: _currency,
-                    )}. Your experience band is ${_receipt!['experience_level'] ?? 'recorded'} '
-                    'and it is included only in aggregate statistics (minimum 5 records).',
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 10,
-                    children: [
-                      PrimaryButton(label: 'Share another', onPressed: _reset),
-                      SecondaryButton(
-                          label: 'View benchmark',
-                          onPressed: () => (widget.onNavigate ?? NavigationScope.of(context))(
-                              AppRoutes.benchmark)),
-                    ],
-                  ),
-                ],
-              ),
+            _ResultCard(
+              receipt: _receipt!,
+              submissionLabel: '$_role · $_city · $_currency',
+              onReset: _reset,
+              onViewBenchmark: () => (widget.onNavigate ?? NavigationScope.of(context))(
+                  AppRoutes.benchmark),
             )
           else
             Form(
@@ -268,16 +221,12 @@ class _ShareSalaryPageState extends State<ShareSalaryPage> {
                       (i.isEven ? left : right).add(fields[i]);
                       (i.isEven ? left : right).add(const SizedBox(height: AppSpacing.md));
                     }
-                    return Column(
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: Column(children: left)),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(child: Column(children: right)),
-                          ],
-                        ),
+                        Expanded(child: Column(children: left)),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(child: Column(children: right)),
                       ],
                     );
                   }
@@ -292,14 +241,6 @@ class _ShareSalaryPageState extends State<ShareSalaryPage> {
                 },
               ),
             ),
-          if (_error != null) ...[
-            const SizedBox(height: AppSpacing.md),
-            InfoCallout(
-              icon: Icons.error_outline,
-              tone: InfoTone.error,
-              message: _error!,
-            ),
-          ],
           if (_receipt == null) ...[
             const SizedBox(height: AppSpacing.md),
             SectionCard(
@@ -333,23 +274,163 @@ class _ShareSalaryPageState extends State<ShareSalaryPage> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 PrimaryButton(
-                  label: 'Submit anonymously',
-                  icon: Icons.lock_outline,
-                  isLoading: _submitting,
-                  onPressed: _submitting ? null : _submit,
+                  label: 'Calculate my benchmark',
+                  icon: Icons.bolt_outlined,
+                  onPressed: _submit,
                 ),
                 TextButton(
-                  onPressed: _submitting ? null : _reset,
+                  onPressed: _reset,
                   child: const Text('Clear form'),
                 ),
               ],
             ),
             const SizedBox(height: 8),
             Text(
-              'Submissions require a running backend. Nothing is sent if the API is offline.',
+              'Results are computed instantly on your device — no backend or login required.',
               style: theme.textTheme.bodySmall,
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ResultCard extends StatelessWidget {
+  const _ResultCard({
+    required this.receipt,
+    required this.submissionLabel,
+    required this.onReset,
+    required this.onViewBenchmark,
+  });
+
+  final Map<String, dynamic> receipt;
+  final String submissionLabel;
+  final VoidCallback onReset;
+  final VoidCallback onViewBenchmark;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final currency = receipt['currency'] as String;
+    final total = (receipt['total_compensation'] as num).toDouble();
+    final median = (receipt['median'] as num).toDouble();
+    final p25 = (receipt['p25'] as num).toDouble();
+    final p75 = (receipt['p75'] as num).toDouble();
+    final count = (receipt['count'] as num).toInt();
+    final percentile = (receipt['percentile'] as num?)?.toDouble();
+    final gap = (receipt['gap_to_median'] as num?)?.toDouble();
+    final suppressed = receipt['suppressed'] == true;
+    final suggestedAsk = gap != null && gap < 0 ? (median + (p75 - median) * 0.5) : null;
+
+    return SectionCard(
+      borderColor: AppColors.success,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.check_circle_outlined,
+                  color: AppColors.success, size: 28),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text('Thank you for contributing anonymously',
+                    style: theme.textTheme.titleLarge),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text('Instant local result for $submissionLabel · experience band '
+              '${receipt['experience_level']}',
+              style: theme.textTheme.bodySmall),
+          if (receipt['scope'] != null)
+            Text('Peer scope: ${receipt['scope']} · $count records',
+                style: theme.textTheme.bodySmall?.copyWith(color: AppColors.tealDark)),
+          const SizedBox(height: 14),
+          if (suppressed) ...[
+            StatTile(
+              label: 'Your total pay',
+              value: Formatters.currency(total, currency: currency, compact: true),
+              caption: 'Annual base + bonus + equity',
+              accent: AppColors.tealDark,
+            ),
+            const SizedBox(height: 12),
+            InfoCallout(
+              icon: Icons.privacy_tip_outlined,
+              tone: InfoTone.warning,
+              message: 'Only $count matching records in $currency. Aggregates are '
+                  'suppressed until at least ${LocalSalaryEngine.minSampleSize} records exist '
+                  'in this exact currency and filter set.',
+            ),
+          ] else ...[
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final countCols = constraints.maxWidth < 600 ? 2 : 4;
+                final gapSize = AppSpacing.md;
+                final width = (constraints.maxWidth - gapSize * (countCols - 1)) / countCols;
+                final tiles = [
+                  StatTile(
+                    label: 'Your total pay',
+                    value: Formatters.currency(total, currency: currency, compact: true),
+                    caption: 'Annual base + bonus + equity',
+                    accent: AppColors.tealDark,
+                  ),
+                  StatTile(
+                    label: 'Your percentile',
+                    value: percentile == null
+                        ? '—'
+                        : Formatters.ordinal(percentile.round()),
+                    caption: 'Among $count matching records',
+                    accent: AppColors.warning,
+                  ),
+                  StatTile(
+                    label: 'Market median',
+                    value: Formatters.currency(median, currency: currency, compact: true),
+                    caption: '50th percentile in $currency',
+                    accent: AppColors.navy,
+                  ),
+                  StatTile(
+                    label: 'Gap to median',
+                    value: gap == null
+                        ? '—'
+                        : '${gap >= 0 ? '+' : ''}${Formatters.currency(gap, currency: currency, compact: true)}',
+                    caption: gap == null
+                        ? 'No comparison available'
+                        : gap >= 0
+                            ? 'Above the market midpoint'
+                            : 'Below the market midpoint',
+                    accent: gap != null && gap < 0 ? AppColors.danger : AppColors.success,
+                  ),
+                ];
+                return Wrap(
+                  spacing: gapSize,
+                  runSpacing: gapSize,
+                  children: [for (final tile in tiles) SizedBox(width: width, child: tile)],
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            InfoCallout(
+              icon: Icons.insights_outlined,
+              tone: InfoTone.info,
+              message: 'Market range in $currency: p25 '
+                  '${Formatters.currency(p25, currency: currency, compact: true)} · p75 '
+                  '${Formatters.currency(p75, currency: currency, compact: true)} '
+                  '(n=$count). ${suggestedAsk != null
+                      ? 'A reasonable negotiation anchor is around '
+                          '${Formatters.currency(suggestedAsk, currency: currency, compact: true)}.'
+                      : 'Your pay is at or above the market median for these filters.'}',
+            ),
+          ],
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              PrimaryButton(label: 'Share another', onPressed: onReset),
+              SecondaryButton(label: 'View benchmark', onPressed: onViewBenchmark),
+            ],
+          ),
         ],
       ),
     );

@@ -1,18 +1,16 @@
 import 'package:material_ui/material_ui.dart';
-import '../components/async_state.dart';
 import '../components/charts.dart';
 import '../components/filters.dart';
 import '../models/salary_models.dart';
-import '../services/api_service.dart';
 import '../services/app_scopes.dart';
-import '../services/demo_data.dart';
+import '../services/local_salary_engine.dart';
 import '../styles/colors.dart';
 import '../styles/components.dart';
 import '../styles/routes.dart';
 import '../styles/spacing.dart';
 import '../utils/formatters.dart';
 
-/// Role/city/experience salary benchmark with market range and percentile lookup.
+/// Instant role/city/experience salary benchmark with market range and percentile.
 class BenchmarkPage extends StatefulWidget {
   const BenchmarkPage({super.key, this.onNavigate});
 
@@ -25,21 +23,6 @@ class BenchmarkPage extends StatefulWidget {
 class _BenchmarkPageState extends State<BenchmarkPage> {
   SalaryFilters _filters = const SalaryFilters(currency: 'INR');
   final TextEditingController _salaryController = TextEditingController();
-  CompensationStats? _stats;
-  bool _loading = true;
-  bool _offlineDemo = false;
-  String? _error;
-
-  bool _initialized = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_initialized) {
-      _initialized = true;
-      _load();
-    }
-  }
 
   @override
   void dispose() {
@@ -49,52 +32,16 @@ class _BenchmarkPageState extends State<BenchmarkPage> {
 
   ValueChanged<String> get _navigate => widget.onNavigate ?? NavigationScope.of(context);
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    final salary = double.tryParse(_salaryController.text.trim().replaceAll(',', ''));
-    try {
-      final stats = await ApiScope.of(context).benchmarks(_filters,
-          salary: salary != null && salary > 0 ? salary : null);
-      if (!mounted) return;
-      setState(() {
-        _stats = stats;
-        _offlineDemo = false;
-        _loading = false;
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.message;
-        _loading = false;
-      });
-    }
-  }
-
-  void _useDemo() {
-    final salary = double.tryParse(_salaryController.text.trim().replaceAll(',', ''));
-    setState(() {
-      _stats = DemoData.benchmarks(_filters,
-          salary: salary != null && salary > 0 ? salary : null);
-      _offlineDemo = true;
-      _error = null;
-      _loading = false;
-    });
-  }
-
-  void _updateFilters(SalaryFilters next) {
-    setState(() => _filters = next);
-    _load();
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final salary = double.tryParse(_salaryController.text.trim().replaceAll(',', ''));
+    final stats = EngineScope.of(context).benchmarks(_filters,
+        salary: salary != null && salary > 0 ? salary : null);
     final scope = _filters.role == null
         ? 'all roles'
         : '${_filters.role} in ${_filters.city ?? 'all cities'}';
+
     return SingleChildScrollView(
       padding: EdgeInsets.all(AppSpacing.responsivePadding(context)),
       child: Column(
@@ -102,12 +49,11 @@ class _BenchmarkPageState extends State<BenchmarkPage> {
         children: [
           SectionHeading(
             title: 'Salary Benchmark',
-            subtitle: 'Compare a role and city against aggregated market ranges.',
-            trailing: DataOriginBadge(
-                isSynthetic: _stats?.hasSynthetic ?? true, offline: _offlineDemo),
+            subtitle: 'Compare a role and city against instant aggregated market ranges.',
+            trailing: DataOriginBadge(isSynthetic: stats.hasSynthetic),
           ),
           const SizedBox(height: AppSpacing.md),
-          FilterPanel(filters: _filters, onChanged: _updateFilters),
+          FilterPanel(filters: _filters, onChanged: (next) => setState(() => _filters = next)),
           const SizedBox(height: AppSpacing.md),
           SectionCard(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -120,43 +66,28 @@ class _BenchmarkPageState extends State<BenchmarkPage> {
                     controller: _salaryController,
                     keyboardType: TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
-                      labelText: 'Your annual total pay ($_filters.currency, optional)',
+                      labelText: 'Your annual total pay (${_filters.currency}, optional)',
                       hintText: 'Find your percentile',
                       border: InputBorder.none,
                       isDense: true,
                     ),
-                    onSubmitted: (_) => _load(),
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => setState(() {}),
                   ),
                 ),
-                PrimaryButton(label: 'Compare', onPressed: _load, compact: true),
+                PrimaryButton(
+                    label: 'Compare', onPressed: () => setState(() {}), compact: true),
               ],
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          if (_offlineDemo) ...[
-            OfflineDemoBanner(onReconnect: _load),
-            const SizedBox(height: AppSpacing.md),
-          ],
-          if (_error != null) ...[
-            ApiErrorBanner(message: _error!, onRetry: _load, onUseDemo: _useDemo),
-            const SizedBox(height: AppSpacing.md),
-          ],
-          if (_loading)
-            const LoadingPanel()
-          else if (_stats == null)
-            EmptyStateCard(
-              title: 'No benchmark available',
-              message: 'Connect to the backend or opt into offline synthetic demo figures.',
-              action: SecondaryButton(label: 'Use offline demo', onPressed: _useDemo),
-            )
-          else
-            _BenchmarkContent(
-              stats: _stats!,
-              currency: _filters.currency,
-              scope: scope,
-              theme: theme,
-              navigate: _navigate,
-            ),
+          _BenchmarkContent(
+            stats: stats,
+            currency: _filters.currency,
+            scope: scope,
+            theme: theme,
+            navigate: _navigate,
+          ),
         ],
       ),
     );
@@ -180,7 +111,7 @@ class _BenchmarkContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final suppressed = stats.count < 5;
+    final suppressed = stats.count < LocalSalaryEngine.minSampleSize;
     final cards = [
       StatTile(
         label: '25th percentile',
@@ -221,9 +152,10 @@ class _BenchmarkContent extends StatelessWidget {
           InfoCallout(
             icon: Icons.privacy_tip_outlined,
             tone: InfoTone.warning,
-            message: 'Only ${stats.count} matching records found. Results are suppressed '
-                'until at least 5 records exist in this exact currency and filter set. '
-                'Try broadening your filters.',
+            message: 'Only ${stats.count} matching records found in $currency. '
+                'Results are suppressed until at least '
+                '${LocalSalaryEngine.minSampleSize} records exist in this exact currency '
+                'and filter set. Try broadening your filters.',
           ),
           const SizedBox(height: AppSpacing.md),
         ],
@@ -279,7 +211,7 @@ class _BenchmarkContent extends StatelessWidget {
               _bullet('Target the p50–p75 band when you have strong evidence of impact.'),
               _bullet('Use p25 as a floor check for the same role, city and experience level.'),
               _bullet('Never compare INR figures with USD, EUR or GBP figures — currencies stay separated.'),
-              _bullet('Demonstration records are synthetic; anonymous submissions only appear in aggregates.'),
+              _bullet('Demonstration records are synthetic; your anonymous inputs stay on this device.'),
             ],
           ),
         ),

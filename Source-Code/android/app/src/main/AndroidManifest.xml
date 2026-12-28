@@ -1,9 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Required so release builds can reach the salary backend over HTTP. -->
-    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Fully offline app: no INTERNET permission is requested. -->
     <application
         android:label="PayLens"
-        android:usesCleartextTraffic="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
